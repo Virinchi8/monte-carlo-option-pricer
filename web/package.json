@@ -1,0 +1,11 @@
+{
+  "name": "mcopt-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "In-browser Monte Carlo option pricer: JavaScript port of mcopt, with live convergence chart",
+  "scripts": {
+    "test": "node --test tests/analytic.test.mjs tests/mc.test.mjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}

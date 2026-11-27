@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monte Carlo option pricer: variance reduction and barrier bias</title>
+  <meta name="description" content="Interactive Monte Carlo pricer for European, Asian and barrier options with antithetic and control variates, running live in your browser and compared with closed forms.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23257de0%27/%3E%3Ccircle cx=%278%27 cy=%2722%27 r=%272.5%27 fill=%27white%27/%3E%3Ccircle cx=%2716%27 cy=%2713%27 r=%272.5%27 fill=%27white%27/%3E%3Ccircle cx=%2724%27 cy=%279%27 r=%272.5%27 fill=%27white%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Monte Carlo option pricer</h1>
+    <p class="sub">Simulate geometric Brownian motion in your browser and watch the estimate converge to the closed form. Compare antithetic and control variates, and three ways to monitor a barrier.</p>
+  </div>
+  <nav class="links">
+    <button id="theme" type="button" aria-label="Switch between light and dark theme">Theme</button>
+    <a href="https://github.com/Virinchi8/monte-carlo-option-pricer">Source on GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="panel" aria-labelledby="opt-h">
+    <h2 id="opt-h">Option and market</h2>
+    <div class="grid2">
+      <label class="field sel2">Product
+        <select id="type">
+          <option value="european">European</option>
+          <option value="asian">Asian (arithmetic average)</option>
+          <option value="barrier">Barrier</option>
+        </select>
+      </label>
+      <label class="field sel2">Call or put
+        <select id="kind"><option value="call">Call</option><option value="put">Put</option></select>
+      </label>
+      <label class="field">Spot S <input id="S" type="number" step="any" value="100"></label>
+      <label class="field">Strike K <input id="K" type="number" step="any" value="100"></label>
+      <label class="field">Expiry T (years) <input id="T" type="number" step="any" value="1"></label>
+      <label class="field">Volatility σ (%) <input id="sigma" type="number" step="any" value="20"></label>
+      <label class="field">Rate r (%) <input id="r" type="number" step="any" value="5"></label>
+      <label class="field">Dividend yield q (%) <input id="q" type="number" step="any" value="0"></label>
+      <label class="field" id="f-steps">Fixings / monitoring dates <input id="steps" type="number" step="1" min="1" value="12"></label>
+    </div>
+    <div class="grid2 hidden" id="barrier-box">
+      <label class="field sel2">Barrier is
+        <select id="direction"><option value="down">Down</option><option value="up">Up</option></select>
+      </label>
+      <label class="field sel2">Knock
+        <select id="knock"><option value="out">Out</option><option value="in">In</option></select>
+      </label>
+      <label class="field">Barrier H <input id="H" type="number" step="any" value="90"></label>
+      <label class="field sel2">Monitoring
+        <select id="monitoring">
+          <option value="bridge">Bridge (unbiased)</option>
+          <option value="bgk">BGK shift</option>
+          <option value="discrete">Naive discrete</option>
+        </select>
+      </label>
+    </div>
+    <p class="msg" id="msg" role="alert"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="sim-h">
+    <h2 id="sim-h">Simulation</h2>
+    <div class="grid2">
+      <label class="field sel2">Paths
+        <select id="paths">
+          <option value="10000">10,000</option>
+          <option value="100000" selected>100,000</option>
+          <option value="1000000">1,000,000</option>
+        </select>
+      </label>
+      <label class="field">Seed <input id="seed" type="number" step="1" min="0" value="1"></label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="anti" checked> Antithetic variates</label>
+      <label><input type="checkbox" id="cv" checked> Control variate</label>
+    </div>
+    <div class="btns">
+      <button type="button" class="primary" id="run">Run</button>
+      <button type="button" id="stop" disabled>Stop</button>
+      <button type="button" id="compare">Compare all four methods</button>
+    </div>
+    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    <p class="callout" id="how"></p>
+  </section>
+
+  <section class="panel wide" aria-labelledby="res-h">
+    <h2 id="res-h">Result</h2>
+    <div class="stat">
+      <div class="card"><span class="lbl">Estimate</span><span class="val" id="o-price">–</span><span class="hint" id="o-se"></span></div>
+      <div class="card"><span class="lbl">95% confidence interval</span><span class="val" id="o-ci">–</span></div>
+      <div class="card"><span class="lbl" id="o-bench-l">Benchmark</span><span class="val" id="o-bench">–</span><span class="hint" id="o-z"></span></div>
+    </div>
+    <dl class="kv">
+      <dt>Paths simulated</dt><dd id="o-n">–</dd>
+      <dt>Variance reduction vs plain MC (same paths)</dt><dd id="o-vr">–</dd>
+      <dt>Control-variate coefficient β</dt><dd id="o-beta">–</dd>
+      <dt>Estimate without the control variate</dt><dd id="o-plain">–</dd>
+      <dt>Run time</dt><dd id="o-time">–</dd>
+    </dl>
+  </section>
+
+  <section class="panel wide" aria-labelledby="c-h">
+    <h2 id="c-h">Convergence</h2>
+    <div class="chart" id="chart"></div>
+    <p class="note">Each point is the estimate using only the paths simulated so far. The shaded band is its 95% confidence interval, which should shrink like 1/√n and contain the benchmark about 95% of the time.</p>
+    <details><summary>Show data table</summary><div id="table"></div></details>
+  </section>
+
+  <section class="panel wide hidden" id="cmp-panel" aria-labelledby="cmp-h">
+    <h2 id="cmp-h">All four methods, same number of paths</h2>
+    <table class="tbl cmp">
+      <thead><tr><th scope="col">Method</th><th scope="col" class="num">Estimate</th><th scope="col" class="num">Std error</th><th scope="col" class="num">Variance reduction</th><th scope="col" class="num">Time</th></tr></thead>
+      <tbody id="cmp-body"></tbody>
+    </table>
+    <p class="note" id="cmp-note"></p>
+  </section>
+</main>
+
+<footer>
+  <p>Paths use the exact geometric Brownian motion transition, so the only discretisation is how many dates the payoff looks at. The same estimators run in Python in the repository; both versions are tested against closed forms, with 95% interval coverage checked over hundreds of replications. Educational tool, not investment advice.</p>
+</footer>
+<div class="tip" id="tip" role="status" hidden></div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
