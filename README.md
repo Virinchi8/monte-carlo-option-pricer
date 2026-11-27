@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Virinchi8/monte-carlo-option-pricer/actions/workflows/ci.yml/badge.svg)](https://github.com/Virinchi8/monte-carlo-option-pricer/actions/workflows/ci.yml)
 
+**[Live demo](https://monte-carlo-option-pricer-virinchi8.vercel.app)**: run the simulation in your browser and watch it converge to the closed form.
+
 A Monte Carlo pricer for **European**, **arithmetic-average Asian** and **single-barrier** options under geometric Brownian motion, written in Python (NumPy) and ported to JavaScript for an interactive in-browser demo. The point of the project is not just to get a price but to know how much to trust it:
 
 - **Variance reduction** with antithetic variates and control variates, measured at equal path count and equal compute time.
